@@ -17,6 +17,9 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--pid", type=int, required=True)
 parser.add_argument("--expected-exe", type=Path, required=True)
 parser.add_argument("--rounds", type=int, default=10)
+parser.add_argument("--window", choices=["main", "reminder"], default="reminder")
+parser.add_argument("--visibility-only", action="store_true",
+                    help="Wait for the selected window to be shown without injecting a fault")
 args = parser.parse_args()
 if args.rounds < 1:
     parser.error("--rounds must be at least 1")
@@ -30,6 +33,7 @@ for name, types, result in [
     ("GetWindowRect", [w.HWND, c.POINTER(w.RECT)], w.BOOL),
     ("GetParent", [w.HWND], w.HWND),
     ("IsWindowVisible", [w.HWND], w.BOOL),
+    ("IsIconic", [w.HWND], w.BOOL),
     ("GetClassNameW", [w.HWND, w.LPWSTR, c.c_int], c.c_int),
     ("GetWindowTextW", [w.HWND, w.LPWSTR, c.c_int], c.c_int),
     ("MapWindowPoints", [w.HWND, w.HWND, c.POINTER(w.POINT), w.UINT], c.c_int),
@@ -74,7 +78,9 @@ roots, surfaces = [], []
 def top(hwnd, _):
     pid = w.DWORD()
     user.GetWindowThreadProcessId(hwnd, c.byref(pid))
-    if pid.value == args.pid and text(hwnd, user.GetWindowTextW) == "DayNote 提醒" and user.IsWindowVisible(hwnd):
+    title = "DayNote" if args.window == "main" else "DayNote 提醒"
+    if (pid.value == args.pid and text(hwnd, user.GetWindowTextW) == title
+            and user.IsWindowVisible(hwnd) and not user.IsIconic(hwnd)):
         roots.append(hwnd)
     return True
 
@@ -84,9 +90,21 @@ def child(hwnd, _):
         surfaces.append(hwnd)
     return True
 
-user.EnumWindows(top, 0)
-assert len(roots) == 1, "Expected one visible isolated reminder; create a due fixture task first"
-user.EnumChildWindows(roots[0], child, 0)
+deadline = time.monotonic() + 8
+while not roots and time.monotonic() < deadline:
+    user.EnumWindows(top, 0)
+    if not roots:
+        time.sleep(0.05)
+assert len(roots) == 1, f"Expected one visible isolated {args.window} before any user interaction"
+if args.visibility_only:
+    print(json.dumps({"window": args.window, "visible": True}))
+    raise SystemExit(0)
+# On a fresh login launch, Chromium can attach the child after the top-level HWND appears.
+deadline = time.monotonic() + 8
+while not surfaces and time.monotonic() < deadline:
+    user.EnumChildWindows(roots[0], child, 0)
+    if not surfaces:
+        time.sleep(0.05)
 assert len(surfaces) == 1, "Expected one WebView2 rendering surface"
 root, surface = roots[0], surfaces[0]
 assert offset(surface) == [0, 0], "Test must start with a healthy surface"
@@ -95,8 +113,12 @@ results = []
 try:
     for iteration in range(args.rounds):
         original, focus = rect(root), user.GetForegroundWindow()
-        # Reproduce the observed screen-(0,0) surface, plus offscreen on the other side.
-        x, y = (-original[0], -original[1]) if iteration % 2 == 0 else (5000, 5000)
+        # Push the whole surface outside the viewport, even for a root at screen (0, 0).
+        size = rect(surface)
+        if iteration % 2 == 0:
+            x, y = size[0] - size[2], size[1] - size[3]
+        else:
+            x, y = original[2] - original[0], original[3] - original[1]
         observed = False
         for attempt in range(3):
             assert user.SetWindowPos(surface, None, x, y, 0, 0, flags)
@@ -112,8 +134,8 @@ try:
         deadline = time.monotonic() + 3
         while offset(surface) != [0, 0] and time.monotonic() < deadline:
             time.sleep(0.05)
-        assert offset(surface) == [0, 0], "FAIL: invisible input-blocking reminder did not recover"
-        assert rect(root) == original, "Recovery moved or resized the outer reminder"
+        assert offset(surface) == [0, 0], f"FAIL: {args.window} drawing surface did not recover"
+        assert rect(root) == original, "Recovery moved or resized the outer window"
         assert user.GetForegroundWindow() == focus, "Recovery stole focus (or external input changed focus)"
         results.append({"round": iteration + 1, "recovered": True})
 finally:

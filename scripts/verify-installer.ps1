@@ -30,7 +30,8 @@ $shellLink = (New-Object -ComObject WScript.Shell).CreateShortcut($desktopShortc
 if ($shellLink.TargetPath -ne (Join-Path $installPath 'DayNote.exe')) { throw "Shortcut points to the wrong executable: $($shellLink.TargetPath)" }
 if ($shellLink.IconLocation -notlike "$(Join-Path $installPath 'DayNote.exe')*") { throw 'Shortcut does not use the application icon.' }
 $cli = Join-Path $installPath 'daynote-cli.exe'
-$added = & $cli add 'Installer verification task' | ConvertFrom-Json
+$due = (Get-Date).AddMinutes(-1).ToString('yyyy-MM-ddTHH:mm:ss')
+$added = & $cli add 'Installer verification task' --remind $due | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0) { throw 'Installed CLI failed to add a task.' }
 $listed = & $cli list | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0 -or @($listed.tasks).Count -ne 1) { throw 'Installed CLI could not read its task.' }
@@ -60,7 +61,8 @@ if ($mcp.ExitCode -ne 0) { throw 'Installed MCP process failed.' }
 $responses = @(Get-Content -LiteralPath $outputPath | ForEach-Object { $_ | ConvertFrom-Json })
 if ($responses.Count -ne 2 -or !$responses[0].result.serverInfo -or !$responses[1].result.tools) { throw 'Installed MCP handshake/tools response is invalid.' }
 
-$app = Start-Process -FilePath (Join-Path $installPath 'DayNote.exe') -WindowStyle Hidden -PassThru
+$appPath = Join-Path $installPath 'DayNote.exe'
+$app = Start-Process -FilePath $appPath -ArgumentList '--autostart' -PassThru
 try {
     $healthy = $false
     for ($attempt = 0; $attempt -lt 40; $attempt++) {
@@ -72,6 +74,10 @@ try {
         Start-Sleep -Milliseconds 500
     }
     if (!$healthy) { throw 'Installed desktop app did not expose a healthy HTTP service.' }
+    python ./scripts/verify-reminder-surface.py --pid $app.Id --expected-exe $appPath --window main --visibility-only
+    if ($LASTEXITCODE -ne 0) { throw 'Login launch did not present the main window.' }
+    python ./scripts/verify-reminder-surface.py --pid $app.Id --expected-exe $appPath --window reminder --visibility-only
+    if ($LASTEXITCODE -ne 0) { throw 'Login launch did not present the due reminder.' }
     $token = (Get-Content -LiteralPath (Join-Path $dataPath 'api-token.txt') -Raw).Trim()
     $desktopTasks = Invoke-RestMethod 'http://127.0.0.1:47821/v1/tasks' -Headers @{Authorization = "Bearer $token"}
     if (@($desktopTasks.tasks).Count -ne 1) { throw 'Desktop HTTP and installed CLI do not share task data.' }

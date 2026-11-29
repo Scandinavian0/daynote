@@ -95,7 +95,7 @@ fn apply_glass(w: &WebviewWindow) -> bool {
 
 // Main window ---------------------------------------------------------------
 
-pub fn build_main(app: &AppHandle, visible: bool) -> tauri::Result<()> {
+pub fn build_main(app: &AppHandle) -> tauri::Result<()> {
     let prefs = shell(app).prefs();
     let (size, min) = form_sizes(prefs.expanded);
     let win = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("index.html".into()))
@@ -127,10 +127,6 @@ pub fn build_main(app: &AppHandle, visible: bool) -> tauri::Result<()> {
         WindowEvent::Moved(_) | WindowEvent::Resized(_) => shell(&handle).request_save(),
         _ => {}
     });
-    if visible {
-        let _ = win.show();
-        let _ = win.set_focus();
-    }
     Ok(())
 }
 
@@ -204,6 +200,9 @@ pub fn show_main(app: &AppHandle) {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
+        if let Ok(hwnd) = w.hwnd() {
+            crate::window_surface::repair(hwnd.0);
+        }
     }
 }
 
@@ -321,16 +320,18 @@ pub fn reminder_sync(app: &AppHandle) {
     let (wa, scale) = primary(app);
     let r = geometry::bottom_right(wa, geometry::scaled((geometry::REMINDER_WIDTH, height), scale));
     sys::show_no_activate(hwnd.0, r.x, r.y, r.w, r.h);
-    crate::reminder_surface::repair(hwnd.0);
+    crate::window_surface::repair(hwnd.0);
 }
 
-/// Check an already visible reminder only; never reopen a dismissed/hidden window.
-pub fn reminder_check_surface_later(app: &AppHandle) {
+/// Inspect visible surfaces without showing or focusing the owning windows.
+pub fn check_surfaces_later(app: &AppHandle) {
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
-        if let Some(win) = handle.get_webview_window(REMINDER) {
-            if let Ok(hwnd) = win.hwnd() {
-                crate::reminder_surface::repair(hwnd.0);
+        for label in [MAIN, REMINDER] {
+            if let Some(win) = handle.get_webview_window(label) {
+                if let Ok(hwnd) = win.hwnd() {
+                    crate::window_surface::repair(hwnd.0);
+                }
             }
         }
     });

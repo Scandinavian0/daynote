@@ -8,7 +8,7 @@ mod geometry;
 mod http;
 mod prefs;
 mod reminders;
-mod reminder_surface;
+mod window_surface;
 mod scheduler;
 mod startup;
 mod state;
@@ -173,10 +173,13 @@ fn setup_shell(
         }
     }
 
-    win::build_main(app, !autostarted)?;
+    win::build_main(app)?;
     win::build_reminder(app)?;
     win::build_quickadd(app)?;
     tray::build(app)?;
+    // Present the panel on login just as when the user opens the existing instance.
+    // The login flag still goes to the scheduler for due reminders and the briefing.
+    win::show_main(app);
 
     let hotkey = sh.prefs().hotkey;
     if let Err(e) = commands::register_hotkey(app, &hotkey) {

@@ -4,7 +4,7 @@
 
 ## 下载安装
 
-前往 [Releases](https://github.com/Scandinavian0/daynote/releases/latest)，下载 `DayNote-0.1.5-windows-x64-setup.exe` 并运行。
+前往 [Releases](https://github.com/Scandinavian0/daynote/releases/latest)，下载该版本的 Windows x64 安装程序并运行。
 
 - 支持 Windows 10 / 11 x64；使用 Microsoft Edge WebView2 Runtime，缺少时安装程序会尝试联网安装。
 - 默认安装到当前用户目录，无需管理员权限。安装后自动创建 **DayNote 桌面快捷方式**，同时提供开始菜单入口和卸载程序。
@@ -16,7 +16,7 @@
 - 每日任务、重要标记、单层子任务、排序、完成、软删除与恢复。
 - 按日期浏览、逾期事项、每日便签和重复任务。
 - 任务提醒、稍后提醒、晨间简报、晚间回顾。
-- 系统托盘、可置顶面板、全局速记快捷键及开机启动设置。
+- 开启自启后，登录 Windows 即显示主面板。可将面板收起到托盘，也可置顶或使用全局速记快捷键。
 - 共享 MCP（Streamable HTTP）、JSON 命令行和仅限本机的 REST 接口；保留旧版 MCP stdio 兼容方式。
 - 自动检查新版本，提示确认后下载、验证签名并安装；设置页可手动检查。
 

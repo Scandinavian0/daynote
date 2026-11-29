@@ -1,5 +1,5 @@
 //! Recover the observed WebView2 child-surface displacement without showing a hidden
-//! reminder or changing its focus, size or z-order. Windows/Chromium-specific fallback:
+//! window or changing its focus, size or z-order. Windows/Chromium-specific fallback:
 //! an unrecognised child hierarchy is left alone.
 
 #[cfg(windows)]
@@ -29,6 +29,7 @@ mod windows {
             data: isize,
         ) -> i32;
         fn IsWindowVisible(hwnd: Hwnd) -> i32;
+        fn IsIconic(hwnd: Hwnd) -> i32;
         fn IsChild(parent: Hwnd, child: Hwnd) -> i32;
         fn GetParent(hwnd: Hwnd) -> Hwnd;
         fn GetClassNameW(hwnd: Hwnd, name: *mut u16, size: i32) -> i32;
@@ -106,7 +107,7 @@ mod windows {
         unsafe {
             let mut pid = 0;
             GetWindowThreadProcessId(root, &mut pid);
-            if pid == std::process::id() && IsWindowVisible(root) != 0 {
+            if pid == std::process::id() && IsWindowVisible(root) != 0 && IsIconic(root) == 0 {
                 EnumChildWindows(root, inspect, root as isize);
             }
         }
