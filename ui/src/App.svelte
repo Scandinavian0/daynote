@@ -184,7 +184,7 @@
         </span>
       </div>
 
-      <div class="scroll">
+      <div class="scroll task-scroll">
         {#if store.isToday && store.overdue.length}
           <section class="late">
             <div class="section-head">
@@ -400,6 +400,9 @@
     overflow-y: auto;
     padding: 0 8px 8px;
     scrollbar-gutter: stable;
+  }
+  .task-scroll {
+    container-type: size;
   }
   .list {
     display: flex;

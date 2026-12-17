@@ -9,6 +9,8 @@
     sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
     minus: '<path d="M6 12h12"/>',
+    expand: '<path d="M14 4h6v6m0-6-6.5 6.5M10 20H4v-6m0 6 6.5-6.5"/>',
+    restore: '<path d="M20 10h-6V4m0 6 6-6M4 14h6v6m0-6-6 6"/>',
     bell: '<path d="M6.5 9a5.5 5.5 0 0 1 11 0c0 6 2.5 7.5 2.5 7.5H4S6.5 15 6.5 9"/><path d="M10.2 20a2 2 0 0 0 3.6 0"/>',
     flag: '<path d="M6 21V4"/><path d="M6 4.5h11l-2.2 3.8L17 12H6"/>',
     repeat: '<path d="m17 3 3.5 3.5L17 10"/><path d="M3.5 11v-.5a4 4 0 0 1 4-4h13"/><path d="m7 21-3.5-3.5L7 14"/><path d="M20.500 13v.5a4 4 0 0 1-4 4h-13"/>',

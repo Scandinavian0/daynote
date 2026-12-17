@@ -5,6 +5,7 @@
   import { addDays, relativeDay, timeOf } from "../lib/dates.ts";
   import Check from "./Check.svelte";
   import Icon from "./Icon.svelte";
+  import TaskNote from "./TaskNote.svelte";
 
   let { task, ongrip }: { task: Task; ongrip?: (e: PointerEvent, task: Task) => void } = $props();
 
@@ -142,51 +143,49 @@
         onkeydown={addSub}
         aria-label="添加步骤"
       />
-      <textarea
-        class="note"
-        rows="2"
-        placeholder="备注…"
+      <TaskNote
         value={task.note ?? ""}
-        aria-label="备注"
-        onblur={(e) => {
-          const note = e.currentTarget.value;
-          if (note !== (task.note ?? "")) store.update(task.id, { note: note || null });
-        }}
-      ></textarea>
+        onsave={(note) => store.update(task.id, { note: note || null })}
+      >
+        {#snippet controls(toggle)}
+          <div class="controls">
+            <label class="chip time-chip" class:on={!!task.remind_at} title="提醒时间">
+              <Icon name="bell" size={13} />
+              <input type="time" value={timeOf(task.remind_at)} onchange={setTime} aria-label="提醒时间" />
+            </label>
+            <button
+              class="chip amber"
+              class:on={task.priority > 0}
+              onclick={() => store.update(task.id, { priority: task.priority > 0 ? 0 : 1 })}
+            >
+              <Icon name="flag" size={13} />重要
+            </button>
+            <span class="spacer"></span>
+            <button class="chip danger" title="删除" onclick={() => store.remove(task)}><Icon name="trash" size={13} /></button>
+          </div>
 
-      <div class="controls">
-        <label class="chip time-chip" class:on={!!task.remind_at} title="提醒时间">
-          <Icon name="bell" size={13} />
-          <input type="time" value={timeOf(task.remind_at)} onchange={setTime} aria-label="提醒时间" />
-        </label>
-        <button
-          class="chip amber"
-          class:on={task.priority > 0}
-          onclick={() => store.update(task.id, { priority: task.priority > 0 ? 0 : 1 })}
-        >
-          <Icon name="flag" size={13} />重要
-        </button>
-        <span class="spacer"></span>
-        <button class="chip danger" title="删除" onclick={() => store.remove(task)}><Icon name="trash" size={13} /></button>
-      </div>
-
-      <div class="controls">
-        <span class="label">挪到</span>
-        {#each [0, 1] as offset}
-          {@const target = addDays(store.today, offset)}
-          {#if target !== task.date}
-            <button class="chip" onclick={() => store.move([task.id], target)}>{relativeDay(target, store.today)}</button>
-          {/if}
-        {/each}
-        <label class="chip date-chip">
-          <input
-            type="date"
-            value={task.date}
-            aria-label="改日期"
-            onchange={(e) => e.currentTarget.value && store.move([task.id], e.currentTarget.value)}
-          />
-        </label>
-      </div>
+          <div class="date-actions">
+            <div class="controls">
+              <span class="label">挪到</span>
+              {#each [0, 1] as offset}
+                {@const target = addDays(store.today, offset)}
+                {#if target !== task.date}
+                  <button class="chip" onclick={() => store.move([task.id], target)}>{relativeDay(target, store.today)}</button>
+                {/if}
+              {/each}
+              <label class="chip date-chip">
+                <input
+                  type="date"
+                  value={task.date}
+                  aria-label="改日期"
+                  onchange={(e) => e.currentTarget.value && store.move([task.id], e.currentTarget.value)}
+                />
+              </label>
+            </div>
+            {@render toggle()}
+          </div>
+        {/snippet}
+      </TaskNote>
     </div>
   {/if}
 </div>
@@ -368,29 +367,20 @@
     font-size: 12.5px;
     padding: 2px 0;
   }
-  .note {
-    width: 100%;
-    padding: 7px 9px;
-    font-size: 12.5px;
-    line-height: 1.5;
-    color: var(--text-2);
-    border-radius: var(--r-sm);
-    background: rgba(0, 0, 0, 0.18);
-    border: 1px solid transparent;
-    field-sizing: content;
-    min-height: 34px;
-    max-height: 120px;
-  }
-  .note:focus {
-    border-color: var(--line-strong);
-    color: var(--text);
-  }
-
   .controls {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 6px;
+  }
+  .date-actions {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .date-actions .controls {
+    column-gap: 4px;
   }
   .spacer {
     flex: 1;
